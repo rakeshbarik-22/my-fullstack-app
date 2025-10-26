@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Smart Crop Advisory Bot 🤖</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* --- layout + variables --- */
+body {
+    font-family: 'Inter', sans-serif;
+    background-color: #f3f4f6;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    margin: 0;
+}
+
+.chatbot-container {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 640px;
+    height: 90vh;
+    max-height: 800px;
+    background-color: #fff;
+    border-radius: 1.5rem;
+    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+    overflow: hidden;
+    border: 1px solid #e5e7eb;
+    position: relative;
+}
+
+.chat-header {
+    background-color: #2c7744; /* agriculture green */
+    color: #fff;
+    padding: 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid #cbd5e0;
+}
+
+.chat-header h1 {
+    font-weight: 700;
+    font-size: 1.25rem;
+    display: flex; /* Aligns bot and mouse emojis */
+    align-items: center;
+}
+
+/* Style for the mouse emoji span */
+.mouse-emoji {
+    font-size: 1.5rem; 
+    margin-left: 0.5rem;
+}
+
+/* Online status container */
+.online-status {
+    display: flex; 
+    align-items: center; 
+    font-size: 0.875rem;
+}
+
+/* Ping animation structure */
+.status-indicator {
+    position: relative; 
+    display: flex; 
+    height: 12px; 
+    width: 12px; 
+    margin-right: 8px;
+}
+
+.status-ping {
+    animation: ping 1.5s cubic-bezier(0, 0, 0.2, 1) infinite; 
+    position: absolute; 
+    display: inline-flex; 
+    height: 100%; 
+    width: 100%; 
+    border-radius: 50%; 
+    background-color: #48bb78; 
+    opacity: 0.75;
+}
+
+.status-dot {
+    position: relative; 
+    display: inline-flex; 
+    border-radius: 50%; 
+    height: 12px; 
+    width: 12px; 
+    background-color: #38a169;
+}
+
+.chat-history {
+    flex: 1;
+    padding: 1.5rem;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    scroll-behavior: smooth;
+}
+
+.message {
+    max-width: 80%;
+    padding: 0.75rem 1rem;
+    border-radius: 1.25rem;
+    word-wrap: break-word;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    transition: all 0.2s ease-in-out;
+}
+
+.message.user {
+    background-color: #d1fae5;
+    color: #065f46;
+    align-self: flex-end;
+    border-bottom-right-radius: 0.25rem;
+}
+
+.message.ai {
+    background-color: #2c7744;
+    color: #fff;
+    align-self: flex-start;
+    border-bottom-left-radius: 0.25rem;
+    position: relative;
+}
+
+/* Hover effect for messages */
+.message:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+}
+
+.read-aloud-button {
+    position: absolute;
+    bottom: 4px;
+    right: 4px;
+    background-color: rgba(255, 255, 255, 0.3);
+    border: none;
+    border-radius: 50%;
+    width: 32px;
+    height: 32px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    cursor: pointer;
+    transition: background-color 0.2s;
+    opacity: 0; 
+    color: #fff;
+    font-size: 0.9rem;
+}
+.message.ai:hover .read-aloud-button {
+    opacity: 1;
+}
+
+.read-aloud-button:hover {
+    background-color: rgba(255, 255, 255, 0.5);
+}
+
+.chat-input {
+    display: flex;
+    padding: 1rem;
+    border-top: 1px solid #e5e7eb;
+    background-color: #f9fafb;
+    gap: 0.5rem;
+    align-items: center;
+}
+
+.chat-input input {
+    flex: 1;
+    padding: 0.75rem 1rem;
+    border: 1px solid #e5e7eb;
+    border-radius: 1.25rem;
+    outline: none;
+    transition: all 0.2s;
+    background-color: #fff;
+}
+
+.chat-input input:focus {
+    border-color: #2c7744;
+    box-shadow: 0 0 0 2px rgba(44, 119, 68, 0.12);
+}
+
+.chat-input button {
+    padding: 0.75rem 1.5rem;
+    background-color: #2c7744;
+    color: #fff;
+    border-radius: 1.25rem;
+    transition: background-color 0.2s, transform 0.2s;
+    cursor: pointer;
+    outline: none;
+    border: none;
+    font-weight: 600;
+}
+
+.chat-input button:hover {
+    transform: scale(1.05);
+}
+
+.chat-input button#mic-btn {
+    background-color: #ef4444; 
+    padding: 0.75rem;
+    width: 3rem;
+    height: 3rem;
+    border-radius: 50%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    transition: background-color 0.2s, transform 0.2s;
+}
+
+.chat-input button#mic-btn.active {
+    background-color: #b91c1c;
+    transform: scale(1.1);
+    animation: pulse-mic 1.5s infinite;
+}
+
+.chat-input button#mic-btn:hover {
+    background-color: #b91c1c;
+}
+
+.chat-input button#send-btn:hover {
+    background-color: #1d5f2f;
+}
+
+.loading {
+    align-self: flex-start;
+    padding: 0.75rem 1rem;
+    font-style: italic;
+    color: #fff; /* Ensure loading text is visible on the green background */
+    display: flex;
+    align-items: center;
+}
+
+/* Styles for the loading indicator within the message */
+.loading-indicator {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    margin-left: 8px;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.5); /* Lighter border for visibility */
+    border-top-color: #fff;
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+@keyframes pulse-mic {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.1); }
+    100% { transform: scale(1); }
+}
+
+/* AI avatar animations */
+.ai-avatar {
+    position: absolute;
+    bottom: 4.5rem;
+    right: 0.5rem;
+    font-size: 2rem;
+    transition: transform 0.2s ease-in-out;
+    cursor: pointer;
+    z-index: 10;
+}
+
+.ai-avatar.thinking {
+    animation: bounce 0.5s infinite alternate;
+}
+
+.ai-avatar.speaking {
+    animation: talking 0.5s infinite alternate;
+}
+
+.ai-avatar.listening {
+    animation: pulse-mic 1.5s infinite;
+}
+
+@keyframes bounce {
+    from { transform: translateY(0); }
+    to { transform: translateY(-5px); }
+}
+
+@keyframes talking {
+    from { transform: scale(1); }
+    to { transform: scale(1.1); }
+}
+
+@keyframes ping {
+    0% { transform: scale(1); opacity: 0.75; }
+    75%, 100% { transform: scale(2); opacity: 0; }
+}
+
+.clear-chat-btn { 
+    position: absolute; 
+    bottom: 8rem; 
+    right: 1rem; 
+    padding: 0.5rem 1rem; 
+    background-color: #fca5a5; 
+    color: #b91c1c; 
+    border: none; 
+    border-radius: 0.75rem; 
+    cursor: pointer; 
+    opacity: 0.8;
+    transition: opacity 0.2s;
+    font-weight: 600;
+    z-index: 15;
+}
+.clear-chat-btn:hover {
+    opacity: 1.0;
+}
+
+@media (max-width: 768px) {
+    .chatbot-container {
+        height: 100vh;
+        border-radius: 0;
+    }
+}
+</style>
+</head>
+<body>
+<div class="chatbot-container" role="application" aria-labelledby="chat-title">
+    <div class="chat-header">
+        <h1 id="chat-title">Smart Crop Advisory 🤖 <span class="mouse-emoji" aria-hidden="true">🐭</span></h1>
+        <div class="online-status" aria-live="polite">
+            <span class="status-indicator" aria-hidden="true">
+                <span class="status-ping"></span>
+                <span class="status-dot"></span>
+            </span>
+            <span>Online</span>
+        </div>
+    </div>
+
+    <div class="chat-history" id="chat-history" aria-live="polite" role="log">
+        <div class="message ai" data-initial="true">
+            नमस्कार! मैं आपका स्मार्ट क्रॉप एडवाइजरी सहायक हूँ। मैं आपको मिट्टी, मौसम या कीट नियंत्रण के बारे में सटीक जानकारी दे सकता हूँ।
+            <button class="read-aloud-button" onclick="window.readMessage(this)" aria-label="संदेश पढ़कर सुनाओ">🔊</button>
+        </div>
+    </div>
+
+    <div class="chat-input" role="region" aria-label="चैट इनपुट">
+        <input type="text" id="user-input" placeholder="अपना संदेश टाइप करें..." aria-label="अपना संदेश टाइप करें" autocomplete="off">
+        <button id="mic-btn" aria-label="वॉइस इनपुट शुरू करें" title="वॉइस इनपुट (डेमो)">🎤</button>
+        <button id="send-btn" aria-label="संदेश भेजें" title="भेजें">भेजें</button>
+    </div>
+
+    <div id="ai-avatar" class="ai-avatar" aria-hidden="true">🤖</div>
+    <button id="clear-chat" class="clear-chat-btn" aria-label="चैट साफ़ करें">Clear 🗑️</button>
+</div>
+
+<script>
+/* Configuration */
+const SPEECH_LANGUAGE = 'hi-IN';
+const LOADING_TEXT = 'Bot सोच रहा है...';
+
+/* Utility: simple markdown-style bold (**text**) -> <strong>text</strong> */
+function convertMarkdownBoldToHtml(text) {
+    return text.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+}
+
+/* Escape HTML to avoid injection when we allow markdown-like bold only */
+function escapeHtml(unsafe) {
+    return unsafe
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+}
+
+/* Speech read function (global so onclick in markup works) */
+window.readMessage = (button) => {
+    try {
+        const synth = window.speechSynthesis;
+        const aiAvatar = document.getElementById('ai-avatar');
+
+        // Stop any current speech and then speak the requested message
+        if (synth.speaking) {
+            synth.cancel();
+            aiAvatar.classList.remove('speaking');
+        }
+
+        const parentMessage = button.closest('.message');
+        if (!parentMessage) return;
+
+        // Create a clone, remove interactive elements, then read the textContent of the clone
+        const clone = parentMessage.cloneNode(true);
+        // Remove any buttons or inputs inside cloned node
+        clone.querySelectorAll('button, input, a').forEach(n => n.remove());
+        // Remove possible icons that may still be present
+        let messageText = (clone.textContent || '').replace(/\u{1F50A}/u, '').replace('🔊', '').trim();
+
+        if (!messageText) return;
+
+        const utterance = new SpeechSynthesisUtterance(messageText);
+
+        function chooseHindiVoice() {
+            const voices = synth.getVoices();
+            let v = voices.find(voice => voice.lang && voice.lang.toLowerCase().startsWith('hi'));
+            if (!v) {
+                v = voices.find(voice => voice.name && voice.name.toLowerCase().includes('hindi'));
+            }
+            if (!v) {
+                v = voices.find(voice => voice.name && voice.name.toLowerCase().includes('india'));
+            }
+            return v || null;
+        }
+
+        const speakWithVoice = () => {
+            const chosen = chooseHindiVoice();
+            if (chosen) {
+                utterance.voice = chosen;
+                utterance.lang = chosen.lang || SPEECH_LANGUAGE;
+            } else {
+                utterance.lang = SPEECH_LANGUAGE;
+            }
+            utterance.pitch = 1.0;
+            utterance.rate = 1.0;
+
+            utterance.onstart = () => aiAvatar.classList.add('speaking');
+            utterance.onend = () => aiAvatar.classList.remove('speaking');
+            utterance.onerror = (e) => {
+                console.error('Speech synthesis error:', e);
+                aiAvatar.classList.remove('speaking');
+            };
+
+            try {
+                synth.speak(utterance);
+            } catch (err) {
+                console.warn('speak failed:', err);
+            }
+        };
+
+        // If voices are not yet loaded, wait for them (one-time listener)
+        if (synth.getVoices().length) {
+            speakWithVoice();
+        } else {
+            const handler = () => {
+                try { speakWithVoice(); } finally {
+                    synth.removeEventListener('voiceschanged', handler);
+                }
+            };
+            synth.addEventListener('voiceschanged', handler);
+        }
+    } catch (err) {
+        console.error('readMessage error:', err);
+    }
+};
+
+document.addEventListener('DOMContentLoaded', () => {
+    const chatHistory = document.getElementById('chat-history');
+    const userInput = document.getElementById('user-input');
+    const sendBtn = document.getElementById('send-btn');
+    const micBtn = document.getElementById('mic-btn');
+    const clearBtn = document.getElementById('clear-chat');
+    const aiAvatar = document.getElementById('ai-avatar');
+
+    /* Create message element (sender: 'ai' or 'user') */
+    function createMessageElement(text, sender) {
+        const messageDiv = document.createElement('div');
+        messageDiv.classList.add('message', sender);
+
+        const isLoadingMessage = text === LOADING_TEXT;
+        if (isLoadingMessage) {
+            messageDiv.setAttribute('data-loading', 'true');
+            messageDiv.setAttribute('role', 'status');
+            messageDiv.setAttribute('aria-live', 'polite');
+            messageDiv.innerHTML = `<span class="loading">${LOADING_TEXT} <span class="loading-indicator" aria-hidden="true"></span></span>`;
+        } else {
+            // Convert simple bold markdown to HTML (keeps other HTML out)
+            const safeHtml = convertMarkdownBoldToHtml(escapeHtml(text));
+            messageDiv.innerHTML = safeHtml;
+        }
+
+        if (sender === 'ai' && !isLoadingMessage) {
+            const button = document.createElement('button');
+            button.classList.add('read-aloud-button');
+            button.textContent = '🔊';
+            button.title = 'संदेश पढ़कर सुनाओ';
+            button.setAttribute('aria-label', 'संदेश पढ़कर सुनाओ');
+            // Use the global function which is safe to call
+            button.onclick = () => window.readMessage(button);
+            messageDiv.appendChild(button);
+        }
+
+        return messageDiv;
+    }
+
+    /* Add message and scroll into view */
+    function addMessage(text, sender) {
+        const messageDiv = createMessageElement(text, sender);
+        chatHistory.appendChild(messageDiv);
+        // ensure the new message is visible
+        messageDiv.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    }
+
+    /* Find and remove the last loading message specifically */
+    function removeLastLoadingMessageIfExists() {
+        // Find the last element with data-loading attribute inside chatHistory
+        const loadingMessages = chatHistory.querySelectorAll('[data-loading="true"]');
+        if (loadingMessages.length) {
+            const last = loadingMessages[loadingMessages.length - 1];
+            last.remove();
+            return true;
+        }
+        // Fallback: find element with .loading
+        const fallback = chatHistory.querySelector('.loading');
+        if (fallback) {
+            const parent = fallback.closest('.message');
+            if (parent) parent.remove();
+            return true;
+        }
+        return false;
+    }
+
+    /* Simulate AI response (simple keyword-based) */
+    function simulateAIResponse(userText) {
+        const loadingMessage = createMessageElement(LOADING_TEXT, 'ai');
+        chatHistory.appendChild(loadingMessage);
+        loadingMessage.scrollIntoView({ behavior: 'smooth', block: 'end' });
+        aiAvatar.classList.add('thinking');
+
+        const normalizedText = (userText || '').toLowerCase();
+
+        setTimeout(() => {
+            let responseText;
+            if (normalizedText.includes('मिट्टी') || normalizedText.includes('soil') || normalizedText.includes('मिट्टी की')) {
+                 responseText = 'मिट्टी की उर्वरता बनाए रखने के लिए **हरी खाद** का उपयोग करें और हर छह महीने में मिट्टी परीक्षण कराएं।';
+            } else if (normalizedText.includes('मौसम') || normalizedText.includes('weather') || normalizedText.includes('बारिश') || normalizedText.includes('ठंड') || normalizedText.includes('गरम')) {
+                 responseText = 'अगले 48 घंटों में स्थानीय मौसम के अनुसार सिंचाई और छंटाई का निर्णय लें। **सिंचाई की योजना** बनाने के लिए यह सबसे अच्छा समय हो सकता है।';
+            } else if (normalizedText.includes('कीट') || normalizedText.includes('pest') || normalizedText.includes('रोग') || normalizedText.includes('कीड़े')) {
+                 responseText = 'कीट नियंत्रण के लिए **नीम के तेल** का छिड़काव करना सबसे सुरक्षित जैविक विकल्प है। गंभीर संक्रमण के लिए स्थानीय कृषि विभाग से सलाह लें।';
+            } else {
+                 responseText = 'मैं आपके प्रश्न का विश्लेषण कर रहा हूँ... कृपया "मिट्टी", "मौसम", या "कीट" जैसे कीवर्ड का प्रयोग करें ताकि मैं बेहतर सलाह दे सकूँ।';
+            }
+
+            // Remove loading message if it still exists
+            removeLastLoadingMessageIfExists();
+
+            aiAvatar.classList.remove('thinking');
+            addMessage(responseText, 'ai');
+        }, 1500);
+    }
+
+    /* Send message handler */
+    function sendMessage() {
+        const text = userInput.value.trim();
+        if (!text) {
+            userInput.focus();
+            return;
+        }
+
+        // stop any speech
+        if (window.speechSynthesis && window.speechSynthesis.speaking) {
+            try { window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
+            aiAvatar.classList.remove('speaking');
+        }
+
+        addMessage(text, 'user');
+        userInput.value = '';
+        userInput.focus();
+
+        simulateAIResponse(text);
+    }
+
+    /* Event listeners */
+    sendBtn.addEventListener('click', sendMessage);
+
+    userInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            sendMessage();
+        }
+    });
+
+    clearBtn.addEventListener('click', () => {
+        // stop any speech and animations
+        if (window.speechSynthesis && window.speechSynthesis.speaking) {
+            try { window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
+        }
+        aiAvatar.classList.remove('speaking', 'thinking', 'listening');
+
+        // Keep the first message (initial greeting) if it exists; remove others
+        const children = Array.from(chatHistory.children);
+        for (let i = children.length - 1; i >= 0; i--) {
+            const child = children[i];
+            if (child.dataset && child.dataset.initial === "true") {
+                // remove everything after the initial greeting
+                const toRemove = children.slice(i + 1);
+                toRemove.forEach(n => n.remove());
+                break;
+            } else {
+                // If no initial marker, remove all but first element
+                if (i > 0) children[i].remove();
+            }
+        }
+        userInput.focus();
+    });
+
+    /* Mic button demo: supports mouse and touch events */
+    function micStartVisual() {
+        micBtn.classList.add('active');
+        aiAvatar.classList.add('listening');
+    }
+    function micEndVisual() {
+        micBtn.classList.remove('active');
+        aiAvatar.classList.remove('listening');
+    }
+
+    micBtn.addEventListener('mousedown', micStartVisual);
+    micBtn.addEventListener('mouseup', () => {
+        micEndVisual();
+        // Demo-only behavior
+        alert('वॉइस इनपुट फीचर (Speech Recognition) के लिए अधिक कोडिंग की आवश्यकता है। यह केवल डेमो के लिए है।');
+    });
+    micBtn.addEventListener('mouseleave', micEndVisual);
+
+    // Touch support for mobile (prevent default to avoid double triggers)
+    micBtn.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        micStartVisual();
+    }, {passive: false});
+    micBtn.addEventListener('touchend', (e) => {
+        e.preventDefault();
+        micEndVisual();
+        alert('वॉइस इनपुट फीचर (Speech Recognition) के लिए अधिक कोडिंग की आवश्यकता है। यह केवल डेमो के लिए है।');
+    }, {passive: false});
+
+    // Focus input on load for quick typing
+    userInput.focus();
+});
+</script>
+</body>
+</html>
