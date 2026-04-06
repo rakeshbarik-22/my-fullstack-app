@@ -1,599 +1,249 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>🌱 Smart Crop Advisory Bot 🤖</title>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>🌱 Smart Crop Advisory Bot — Pro (Free APIs)</title>
+  <meta name="description" content="Smart Crop Advisory Bot — weather-aware advice, image analysis, multi-language, voice I/O, PDF export and more. Built with free APIs." />
+  <meta name="theme-color" content="#0ea5a4" />
+
+  <!-- Tailwind (utility CSS) for quick layout + Inter font -->
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
 
+  <!-- Three.js (for optional 3D robot) - CDN (free) -->
+  <script src="https://unpkg.com/three@0.153.0/build/three.min.js" defer></script>
+
+  <!-- jsPDF CDN for PDF export -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/3.6.0/jspdf.umd.min.js" defer></script>
+
+  <!-- Optional: fetch polyfill for older browsers -->
+  <script src="https://unpkg.com/whatwg-fetch@3.6.2/dist/fetch.umd.js" defer></script>
+
+  <!-- Link to external CSS (keeps separation of concerns) -->
+  <link rel="stylesheet" href="style.css">
+
+  <!-- Icons -->
+  <link rel="icon" href="data:;base64,iVBORw0KGgo=">
+
+  <!-- Simple inline CSS fallback for critical layout (keeps page usable if style.css missing) -->
   <style>
-    /* --- Global & Theme --- */
-    :root {
-      --light-bg: radial-gradient(circle at center, #e0f7fa, #b2ebf2, #80deea);
-      --dark-bg: radial-gradient(circle at center, #1a1a1a, #101010, #0a0a0a);
-    }
-
-    body {
-      font-family: 'Inter', sans-serif;
-      background: var(--light-bg);
-      color: #222;
-      transition: background 0.5s, color 0.5s;
-      overflow-x: hidden;
-      height: 100vh;
-      position: relative;
-    }
-
-    /* --- Attractive Sparkle Mouse Trail --- */
-    .trail {
-      position: fixed;
-      width: 12px; /* Medium size for sparkle effect */
-      height: 12px;
-      border-radius: 50%;
-      pointer-events: none;
-      filter: blur(1px); /* Less blur for a crisper sparkle */
-      opacity: 1;
-      transform: translate(-50%, -50%);
-      animation: trailFade 1.2s forwards; /* Slower fade for a lasting trail */
-      z-index: 9999;
-      box-shadow: 0 0 5px #fff, 0 0 10px var(--trail-color, #00c8ff); /* Glow effect */
-    }
-    @keyframes trailFade {
-      0% { opacity: 1; transform: scale(1); }
-      100% { opacity: 0; transform: scale(0.5); }
-    }
-    
-    /* --- Typing Indicator --- */
-    .typing-indicator {
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      background: #f0f0f0;
-      padding: 8px 15px;
-      border-radius: 10px 10px 10px 0;
-      margin: 8px 0;
-      width: fit-content;
-      align-self: flex-start;
-    }
-    .dark .typing-indicator { background: #2b3a44; }
-    .dot {
-      width: 8px;
-      height: 8px;
-      background-color: #3b82f6;
-      border-radius: 50%;
-      opacity: 0;
-      animation: typingPulse 1.5s infinite;
-    }
-    .dot:nth-child(2) { animation-delay: 0.2s; }
-    .dot:nth-child(3) { animation-delay: 0.4s; }
-    @keyframes typingPulse {
-      0%, 80%, 100% { opacity: 0; }
-      40% { opacity: 1; }
-    }
-
-
-    /* --- Chat Box & Messages --- */
-    #chat-box {
-      height: 65vh;
-      overflow-y: auto;
-      border-radius: 1rem;
-      background: rgba(255,255,255,0.9);
-      padding: 1rem;
-      box-shadow: 0 4px 15px rgba(0,0,0,0.15);
-      transition: 0.4s;
-    }
-    #chat-box:hover { box-shadow: 0 6px 18px rgba(0,0,0,0.2); }
-    .dark #chat-box { background: rgba(30,30,30,0.9); color: #eee; }
-
-    .bot-message, .user-message {
-      padding: 10px 15px;
-      border-radius: 10px;
-      margin: 8px 0;
-      max-width: 80%;
-      word-wrap: break-word;
-      position: relative;
-      animation: fadeIn 0.3s ease;
-      transition: transform 0.3s, box-shadow 0.3s;
-    }
-    .bot-message:hover, .user-message:hover {
-      transform: scale(1.02);
-      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-    }
-    @keyframes fadeIn {
-      from {opacity: 0; transform: scale(0.9);}
-      to {opacity: 1; transform: scale(1);}
-    }
-    .bot-message { background: #e0f7ff; align-self: flex-start; }
-    .user-message { background: #dcfce7; align-self: flex-end; }
-    .dark .bot-message { background: #2b3a44; }
-    .dark .user-message { background: #1b4033; }
-    
-    /* --- Suggested Prompts Chip Style (NEW) --- */
-    .suggested-chip {
-        white-space: nowrap; /* Prevent wrapping */
-        cursor: pointer;
-        transition: all 0.2s ease;
-    }
-    .suggested-chip:hover {
-        transform: translateY(-1px);
-        box-shadow: 0 2px 5px rgba(0,0,0,0.1);
-    }
-
-
-    /* --- Bot Tools & Icons --- */
-    .bot-tools {
-      position: absolute;
-      right: 8px;
-      bottom: 5px;
-      display: flex;
-      gap: 8px;
-      opacity: 0;
-      transition: 0.2s;
-    }
-    .bot-message:hover .bot-tools { opacity: 1; }
-    .bot-tool-btn {
-      font-size: 16px;
-      cursor: pointer;
-      color: gray;
-      transition: 0.2s;
-    }
-    .bot-tool-btn:hover {
-      color: #00c8ff;
-      transform: scale(1.3) rotate(10deg);
-    }
-
-    #robot-head {
-      position: absolute;
-      top: -60px;
-      right: 60px;
-      font-size: 2.5rem;
-      transition: transform 0.4s ease;
-    }
-    #robot-head:hover { transform: rotate(10deg) scale(1.2); }
-
-    /* --- Buttons Styling --- */
-    button { transition: all 0.3s ease; }
-    #send-btn {
-      background: linear-gradient(135deg, #3b82f6, #0ea5e9);
-      color: white;
-      font-weight: 600;
-      border-radius: 50%;
-      width: 50px; height: 50px;
-      display: flex; align-items: center; justify-content: center;
-      font-size: 1.5rem;
-      box-shadow: 0 4px 10px rgba(14,165,233,0.4);
-    }
-    #send-btn:hover:not(:disabled) { 
-      transform: scale(1.15) rotate(10deg);
-      box-shadow: 0 8px 20px rgba(14,165,233,0.5);
-    }
-    #voice-btn {
-      background: linear-gradient(135deg, #f43f5e, #ec4899);
-      color: white;
-      border-radius: 50%;
-      width: 50px; height: 50px;
-      display: flex; align-items: center; justify-content: center;
-      font-size: 1.5rem;
-      box-shadow: 0 4px 10px rgba(236,72,153,0.4);
-    }
-    #voice-btn:hover:not(:disabled) { transform: scale(1.15) rotate(-10deg); box-shadow: 0 8px 20px rgba(236,72,153,0.5); }
-    #plus-btn {
-      background: linear-gradient(135deg, #10b981, #22c55e);
-      color: white;
-      border-radius: 50%;
-      width: 50px; height: 50px;
-      display: flex; align-items: center; justify-content: center;
-      font-size: 2rem;
-      box-shadow: 0 4px 10px rgba(34,197,94,0.4);
-    }
-    #plus-btn:hover:not(:disabled) { transform: scale(1.15) rotate(10deg); box-shadow: 0 8px 20px rgba(34,197,94,0.5); }
-
-    /* --- Hidden Options --- */
-    #upload-options {
-      display: none;
-      position: absolute;
-      bottom: 70px;
-      right: 110px;
-      background: white;
-      border-radius: 12px;
-      box-shadow: 0 4px 15px rgba(0,0,0,0.15);
-      padding: 10px;
-      flex-direction: column;
-      gap: 8px;
-      transition: 0.3s;
-      z-index: 10; /* Ensure it is above other elements */
-    }
-    .dark #upload-options { background: #2b3a44; }
-    #upload-options button {
-      padding: 8px 12px;
-      border-radius: 8px;
-      font-weight: 600;
-      color: white;
-      cursor: pointer;
-      transition: 0.3s;
-    }
-    #camera-btn { background: linear-gradient(135deg, #6366f1, #3b82f6); }
-    #gallery-btn { background: linear-gradient(135deg, #f59e0b, #f97316); }
-    #upload-options button:hover { transform: scale(1.08); box-shadow: 0 6px 14px rgba(0,0,0,0.2); }
+    html,body{font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,"Helvetica Neue",Arial;line-height:1.35}
+    .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
   </style>
 </head>
-
-<body>
-  <header class="text-center py-5">
-    <h1 class="text-3xl font-extrabold text-sky-700 dark:text-sky-300">🌱 Smart Crop Advisory Bot 🤖</h1>
-    <p class="text-gray-600 dark:text-gray-300">Talk or type to get intelligent crop advice in your language!</p>
-  </header>
-
-  <main class="max-w-3xl mx-auto flex flex-col items-center gap-4 relative">
-    <div id="robot-head">🤖</div>
-    <div id="chat-box" class="flex flex-col w-full"></div>
-    
-    <!-- Typing Indicator Container -->
-    <div id="typing-indicator-container" class="w-full"></div> 
-
-    <!-- Configuration Row -->
-    <div class="flex w-full gap-2 mt-6 relative items-center justify-between">
-      <select id="lang-select" class="border border-gray-300 rounded-xl p-2 dark:bg-gray-800 dark:text-white">
-        <option value="en">English 🇬🇧</option>
-        <option value="hi">हिन्दी 🇮🇳</option>
-        <option value="ta">தமிழ் 🇮🇳</option>
-        <option value="te">తెలుగు 🇮🇳</option>
-        <option value="bn">বাংলা 🇮🇳</option>
-        <option value="mr">मराठी 🇮🇳</option>
-      </select>
-      <button id="toggle-mode" class="px-3 py-2 rounded-xl bg-gray-200 dark:bg-gray-700 dark:text-white">🌗 Mode</button>
-      <button id="clear-chat" class="px-3 py-2 rounded-xl bg-red-400 text-white">🧹 Clear</button>
-    </div>
-
-    <!-- Input and Action Row -->
-    <div class="flex w-full gap-2 mt-2 relative items-center justify-between">
-      <input 
-        id="user-input" 
-        type="text" 
-        placeholder="Type your question..." 
-        class="flex-1 border border-gray-300 rounded-xl p-3 dark:bg-gray-800 dark:text-white transition-all hover:shadow-md"
-      >
-      <button id="plus-btn" title="Add file or photo">➕</button>
-      
-      <!-- Upload Options Popup -->
-      <div id="upload-options" class="flex">
-        <button id="camera-btn">📷 Camera</button>
-        <button id="gallery-btn">📁 Gallery</button>
+<body class="bg-gradient-to-br from-sky-50 to-emerald-50 min-h-screen transition-colors" data-theme="light">
+  <div class="max-w-6xl mx-auto p-4">
+    <!-- Header -->
+    <header class="flex flex-col lg:flex-row items-start lg:items-center gap-4 mb-6">
+      <div id="robot-3d-wrap" class="w-28 h-28 rounded-xl bg-white/80 flex items-center justify-center shadow-lg shrink-0" aria-hidden="true">
+        <!-- 3D canvas will mount here -->
+        <canvas id="robot-canvas" class="w-full h-full"></canvas>
       </div>
 
-      <button id="voice-btn">🎙</button>
-      <button id="send-btn">📨</button>
+      <div class="flex-1 min-w-0">
+        <h1 class="text-2xl lg:text-3xl font-extrabold text-sky-700">🌱 Smart Crop Advisory Bot — Pro</h1>
+        <p class="text-sm text-gray-600 mt-1">Free APIs • Multi-language • Weather-aware advice • PDF export • Image analysis (local heuristics + optional remote model)</p>
+
+        <!-- Live summary row -->
+        <div class="mt-3 flex flex-wrap items-center gap-3 text-sm">
+          <div id="weather-summary" class="flex items-center gap-2 bg-white/60 p-2 rounded shadow text-gray-700">
+            <span id="weather-icon" aria-hidden="true">☀️</span>
+            <span id="weather-text">Weather: <strong>Not loaded</strong></span>
+          </div>
+
+          <div id="location-summary" class="flex items-center gap-2 bg-white/60 p-2 rounded shadow text-gray-700">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2C8.134 2 5 5.134 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.866-3.134-7-7-7z" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span id="location-text">Location: <strong>Not set</strong></span>
+          </div>
+
+          <div id="connectivity-indicator" class="flex items-center gap-2 bg-white/60 p-2 rounded shadow text-gray-700">
+            <span id="online-dot" class="w-2 h-2 rounded-full bg-emerald-500 inline-block" aria-hidden="true"></span>
+            <span id="online-text">Online</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-2 items-end">
+        <div class="flex gap-2">
+          <label for="lang-select" class="sr-only">Language</label>
+          <select id="lang-select" class="border rounded px-2 py-1" aria-label="Choose language">
+            <!-- 12 language options -->
+            <option value="en">English</option>
+            <option value="hi">हिन्दी</option>
+            <option value="bn">বাংলা</option>
+            <option value="mr">मराठी</option>
+            <option value="te">తెలుగు</option>
+            <option value="ta">தமிழ்</option>
+            <option value="gu">ગુજરાતી</option>
+            <option value="kn">ಕನ್ನಡ</option>
+            <option value="ml">മലയാളം</option>
+            <option value="ur">اردو</option>
+            <option value="es">Español</option>
+            <option value="fr">Français</option>
+          </select>
+
+          <div class="flex items-center gap-2">
+            <label for="voice-autoplay" class="text-xs">Voice</label>
+            <input id="voice-autoplay" type="checkbox" checked class="h-4 w-4" aria-label="Enable voice output"/>
+          </div>
+
+          <button id="theme-btn" class="px-2 py-1 rounded bg-gray-200" aria-pressed="false" title="Toggle theme">Theme</button>
+        </div>
+
+        <div class="flex gap-2">
+          <button id="loc-btn" class="px-3 py-1 rounded bg-emerald-500 text-white" aria-label="Use my location">📍 Use my location</button>
+          <button id="export-pdf" class="px-3 py-1 rounded bg-sky-600 text-white" aria-label="Export chat as PDF">📄 Export PDF</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main grid -->
+    <main class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <!-- Chat / left big area -->
+      <section id="chat-section" class="lg:col-span-2 bg-white/80 p-4 rounded-xl shadow-lg flex flex-col">
+        <div id="chat-box" class="flex-1 h-[56vh] overflow-y-auto p-3 flex flex-col gap-3" role="log" aria-live="polite">
+          <!-- Template chat items (hidden) -->
+          <template id="tpl-user-msg">
+            <div class="self-end max-w-[85%] bg-emerald-100 p-3 rounded-xl shadow-sm text-sm">
+              <div class="msg-text"></div>
+              <div class="msg-meta text-xs text-gray-500 mt-1"></div>
+            </div>
+          </template>
+
+          <template id="tpl-bot-msg">
+            <div class="self-start max-w-[85%] bg-sky-50 p-3 rounded-xl shadow-sm text-sm">
+              <div class="msg-text"></div>
+              <div class="msg-meta text-xs text-gray-500 mt-1"></div>
+            </div>
+          </template>
+        </div>
+
+        <!-- typing indicator -->
+        <div id="typing-indicator" class="hidden text-sm text-gray-500 p-2">🤖 Bot is thinking...</div>
+
+        <!-- input area -->
+        <div class="mt-3 flex gap-2 items-center">
+          <button id="voice-input-btn" class="px-3 py-2 rounded bg-amber-100" aria-label="Record voice input">🎤</button>
+          <input id="user-input" class="flex-1 border rounded px-3 py-2" placeholder="Type a question or choose a quick action..." aria-label="Type your question" />
+          <button id="attach-btn" title="Attach images" class="px-3 py-2 rounded bg-emerald-400 text-white" aria-label="Attach images">➕</button>
+          <input id="file-input" type="file" accept="image/*" multiple style="display:none" aria-label="Attach images input" />
+          <button id="send-btn" class="px-3 py-2 rounded bg-sky-600 text-white" aria-label="Send message">📨 Send</button>
+        </div>
+
+        <!-- quick suggestion buttons -->
+        <div id="quick-buttons" class="flex gap-2 flex-wrap mt-3">
+          <button class="quick-btn px-3 py-1 rounded bg-emerald-100">Watering</button>
+          <button class="quick-btn px-3 py-1 rounded bg-yellow-100">Fertilizer</button>
+          <button class="quick-btn px-3 py-1 rounded bg-red-100">Pest control</button>
+          <button class="quick-btn px-3 py-1 rounded bg-blue-100">Best crops</button>
+          <button class="quick-btn px-3 py-1 rounded bg-indigo-100">Forecast</button>
+          <button class="quick-btn px-3 py-1 rounded bg-violet-100">Soil test</button>
+        </div>
+
+        <!-- small footer actions -->
+        <div class="mt-3 flex items-center justify-between text-xs text-gray-500">
+          <div>Tip: Try uploading a leaf photo to run quick analysis.</div>
+          <div class="flex gap-2">
+            <button id="save-chat" class="px-2 py-1 rounded bg-gray-100">Save</button>
+            <button id="clear-chat" class="px-2 py-1 rounded bg-red-400 text-white">Clear</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: controls -->
+      <aside class="bg-white/80 p-4 rounded-xl shadow-lg flex flex-col gap-4">
+        <div>
+          <h3 class="font-semibold">Farmer Mode</h3>
+          <div class="flex gap-2 mt-2">
+            <button id="mode-beginner" class="mode-btn px-3 py-1 rounded bg-sky-100" aria-pressed="true">Beginner</button>
+            <button id="mode-expert" class="mode-btn px-3 py-1 rounded bg-gray-100" aria-pressed="false">Expert</button>
+          </div>
+        </div>
+
+        <div>
+          <h3 class="font-semibold">Theme Presets</h3>
+          <div class="flex gap-2 mt-2">
+            <button class="theme-preset px-3 py-1 rounded bg-white border" data-theme="light">Light</button>
+            <button class="theme-preset px-3 py-1 rounded bg-sky-800 text-white" data-theme="dark">Dark</button>
+            <button class="theme-preset px-3 py-1 rounded bg-fuchsia-600 text-white" data-theme="neon">Neon</button>
+          </div>
+        </div>
+
+        <div>
+          <h3 class="font-semibold">Image Analysis</h3>
+          <p class="text-sm text-gray-600 mt-1">Upload multiple images for local heuristic analysis (color/spot detection). You may also paste a public model endpoint for advanced detection.</p>
+          <label for="custom-model-url" class="sr-only">Model endpoint URL</label>
+          <textarea id="custom-model-url" placeholder="Optional: paste a free/public model endpoint URL (public) to call for image analysis" class="mt-2 w-full border rounded px-2 py-1 text-xs" rows="3"></textarea>
+          <div class="flex gap-2 mt-2">
+            <button id="analyze-local" class="px-3 py-1 rounded bg-indigo-500 text-white text-sm">Analyze (local heuristic)</button>
+            <button id="analyze-remote" class="px-3 py-1 rounded bg-indigo-600 text-white text-sm">Analyze (remote endpoint)</button>
+          </div>
+        </div>
+
+        <div>
+          <h3 class="font-semibold">Location</h3>
+          <div id="location-label" class="text-sm text-gray-600 mt-1">Not set</div>
+          <div class="mt-2 flex gap-2">
+            <button id="reverse-geocode" class="px-3 py-1 rounded bg-gray-100">Reverse geocode</button>
+            <button id="manual-loc" class="px-3 py-1 rounded bg-gray-100">Set manually</button>
+          </div>
+        </div>
+
+        <div class="mt-auto">
+          <h3 class="font-semibold">Utilities</h3>
+          <div class="flex gap-2 mt-2">
+            <button id="download-zip" class="px-3 py-1 rounded bg-gray-300">Download ZIP (code)</button>
+            <button id="export-chat-json" class="px-3 py-1 rounded bg-emerald-200">Export JSON</button>
+          </div>
+          <p class="text-xs text-gray-500 mt-2">Chat history is stored locally in your browser. Clearing will remove saved history.</p>
+        </div>
+      </aside>
+    </main>
+
+    <!-- Hidden accessible modals / overlays -->
+    <div id="modals" aria-hidden="true">
+      <!-- Voice recording modal -->
+      <div id="voice-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div class="max-w-xl w-full bg-white rounded-xl p-4 shadow-lg">
+          <h2 class="font-semibold">Voice input</h2>
+          <p class="text-sm text-gray-600 mt-1">Press Record and speak. Click Stop to submit your voice as text.</p>
+          <div class="mt-4 flex gap-2">
+            <button id="voice-record" class="px-3 py-1 rounded bg-amber-500 text-white">Record</button>
+            <button id="voice-stop" class="px-3 py-1 rounded bg-gray-200">Stop</button>
+            <button id="voice-close" class="px-3 py-1 rounded bg-red-400 text-white">Close</button>
+          </div>
+          <div id="voice-status" class="mt-3 text-sm text-gray-600">Idle</div>
+        </div>
+      </div>
+
+      <!-- File preview / analysis modal -->
+      <div id="file-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div class="max-w-3xl w-full bg-white rounded-xl p-4 shadow-lg">
+          <h2 class="font-semibold">Image Analysis Results</h2>
+          <div id="file-results" class="mt-3 grid grid-cols-1 md:grid-cols-2 gap-3 text-sm text-gray-700"></div>
+          <div class="mt-4 flex justify-end gap-2">
+            <button id="file-close" class="px-3 py-1 rounded bg-gray-200">Close</button>
+            <button id="file-download" class="px-3 py-1 rounded bg-emerald-500 text-white">Download Report</button>
+          </div>
+        </div>
+      </div>
     </div>
-    
-    <!-- Hidden File Input -->
-    <input type="file" id="file-input" accept="image/*" style="display:none;">
-  </main>
 
-  <script>
-    /* --- Attractive Sparkle Mouse Trail Logic --- */
-    const colors = [
-      '#FFD700', // Gold/Yellow
-      '#FF4500', // Orange-Red
-      '#32CD32', // Lime Green
-      '#1E90FF', // Dodger Blue
-      '#9400D3', // Violet/Purple
-      '#FFFFFF'  // Bright White
-    ]; 
-    
-    document.addEventListener('mousemove', e => {
-      const trail = document.createElement('div');
-      trail.className = 'trail';
-      trail.style.left = e.pageX + 'px';
-      trail.style.top = e.pageY + 'px';
-      const color = colors[Math.floor(Math.random()*colors.length)];
-      trail.style.background = color;
-      trail.style.setProperty('--trail-color', color);
-      const size = Math.random() * 10 + 5;
-      trail.style.width = size + 'px';
-      trail.style.height = size + 'px';
-      document.body.appendChild(trail);
-      setTimeout(() => trail.remove(), 1200);
-    });
+    <!-- Footer -->
+    <footer class="mt-6 text-sm text-gray-500 text-center">Built with free APIs: Open-Meteo (weather), Nominatim (reverse geocode). AI suggestions use local rules by default; optionally plug a free model endpoint for advanced analysis.</footer>
+  </div>
 
-    /* --- DOM Elements --- */
-    const chatBox = document.getElementById('chat-box');
-    const userInput = document.getElementById('user-input');
-    const sendBtn = document.getElementById('send-btn');
-    const voiceBtn = document.getElementById('voice-btn');
-    const robotHead = document.getElementById('robot-head');
-    const langSelect = document.getElementById('lang-select');
-    const toggleMode = document.getElementById('toggle-mode');
-    const clearChat = document.getElementById('clear-chat');
-    const plusBtn = document.getElementById('plus-btn');
-    const uploadOptions = document.getElementById('upload-options');
-    const fileInput = document.getElementById('file-input');
-    const cameraBtn = document.getElementById('camera-btn');
-    const galleryBtn = document.getElementById('gallery-btn');
-    const typingIndicatorContainer = document.getElementById('typing-indicator-container');
+  <!-- Hook for the main script; existing script.js will pick up added elements -->
+  <script src="script.js" defer></script>
 
-    /* --- Utility Functions (Input Control) --- */
-    function toggleInputState(disabled) {
-      userInput.disabled = disabled;
-      sendBtn.disabled = disabled;
-      voiceBtn.disabled = disabled;
-      
-      const elementsToToggle = [userInput, sendBtn, voiceBtn, plusBtn];
-      
-      elementsToToggle.forEach(el => {
-        if (disabled) {
-          el.classList.add('opacity-50', 'cursor-not-allowed');
-        } else {
-          el.classList.remove('opacity-50', 'cursor-not-allowed');
-        }
-      });
-
-      // Re-check voice button for original webkit support disablement
-      if (!('webkitSpeechRecognition' in window)) {
-         voiceBtn.disabled = true;
-         voiceBtn.style.opacity = 0.5;
-      }
-    }
-
-    /* --- Utility Functions (Loading Indicator) --- */
-    function showLoading() {
-      const indicator = document.createElement('div');
-      indicator.className = 'typing-indicator';
-      indicator.innerHTML = `
-        <span class="dot"></span>
-        <span class="dot"></span>
-        <span class="dot"></span>
-        <span class="text-sm text-gray-600 dark:text-gray-300 ml-2">Bot is thinking...</span>
-      `;
-      typingIndicatorContainer.appendChild(indicator);
-      chatBox.scrollTop = chatBox.scrollHeight;
-      toggleInputState(true); 
-    }
-
-    function hideLoading() {
-      typingIndicatorContainer.innerHTML = '';
-      toggleInputState(false); 
-    }
-
-    /* --- Event Listeners and Utilities --- */
-    toggleMode.onclick = () => document.body.classList.toggle('dark');
-    clearChat.onclick = () => { chatBox.innerHTML=''; robotHead.textContent='🤖'; };
-    
-    plusBtn.onclick = () => {
-      uploadOptions.style.display = uploadOptions.style.display === 'flex' ? 'none' : 'flex';
-    };
-
-    cameraBtn.onclick = () => { 
-      fileInput.setAttribute('capture','environment'); 
-      fileInput.click(); 
-    };
-    
-    galleryBtn.onclick = () => { 
-      fileInput.removeAttribute('capture'); 
-      fileInput.click(); 
-    };
-
-    fileInput.onchange = e => { 
-      const f = e.target.files[0]; 
-      if (!f) return; 
-      const r = new FileReader(); 
-      r.onload = ev => appendMessage(ev.target.result, 'user', true, null, []); 
-      r.readAsDataURL(f); 
-      uploadOptions.style.display = 'none'; 
-    };
-
-    function speak(text, lang) { 
-      const u = new SpeechSynthesisUtterance(text); 
-      u.lang = {
-        en: 'en-IN', 
-        hi: 'hi-IN', 
-        ta: 'ta-IN', 
-        te: 'te-IN', 
-        bn: 'bn-IN', 
-        mr: 'mr-IN'
-      }[lang]; 
-      speechSynthesis.speak(u); 
-    }
-
-    function appendMessage(content, sender = 'bot', isImage = false, source = null, suggestedPrompts = []) {
-      const msg = document.createElement('div');
-      msg.className = sender === 'user' ? 'user-message self-end' : 'bot-message self-start';
-      
-      if (isImage) { 
-        const img = document.createElement('img'); 
-        img.src = content; 
-        img.className = 'chat-image rounded-lg max-w-full h-auto'; 
-        msg.appendChild(img);
-      } else {
-        msg.textContent = content;
-      }
-      
-      if (sender === 'bot' && !isImage) {
-        
-        // --- Simulated Citation Source ---
-        if (source) {
-          const sourceDiv = document.createElement('div');
-          sourceDiv.className = 'text-xs mt-2 pt-2 border-t border-gray-300 dark:border-gray-700 text-gray-500 dark:text-gray-400';
-          sourceDiv.innerHTML = `🔗 Source: <a href="#" onclick="event.preventDefault();" class="underline hover:text-sky-600">${source}</a>`;
-          msg.appendChild(sourceDiv);
-        }
-
-        // --- Suggested Prompts ---
-        if (suggestedPrompts.length > 0) {
-            const promptDiv = document.createElement('div');
-            promptDiv.className = 'flex flex-wrap gap-2 mt-2 pt-2 border-t border-gray-300 dark:border-gray-700';
-            suggestedPrompts.forEach(prompt => {
-                const chip = document.createElement('button');
-                chip.textContent = prompt;
-                chip.className = 'suggested-chip bg-sky-200 text-sky-800 text-sm px-3 py-1 rounded-full hover:bg-sky-300 transition-colors dark:bg-sky-800 dark:text-sky-200';
-                chip.onclick = () => {
-                    userInput.value = prompt;
-                    sendBtn.click();
-                };
-                promptDiv.appendChild(chip);
-            });
-            msg.appendChild(promptDiv);
-        }
-
-
-        const tools = document.createElement('div'); 
-        tools.className = 'bot-tools';
-        
-        // TTS button
-        const micBtn = document.createElement('span'); 
-        micBtn.className = 'bot-tool-btn'; 
-        micBtn.textContent = '🔈'; 
-        micBtn.title = 'Speak';
-        micBtn.onclick = () => speak(content, langSelect.value);
-        
-        // Copy button
-        const copyBtn = document.createElement('span'); 
-        copyBtn.className = 'bot-tool-btn'; 
-        copyBtn.textContent = '📋'; 
-        copyBtn.title = 'Copy';
-        copyBtn.onclick = () => {
-          const tempInput = document.createElement('textarea');
-          tempInput.value = content;
-          document.body.appendChild(tempInput);
-          tempInput.select();
-          document.execCommand('copy');
-          document.body.removeChild(tempInput);
-        };
-        
-        tools.appendChild(micBtn); 
-        tools.appendChild(copyBtn); 
-        msg.appendChild(tools);
-      }
-      
-      chatBox.appendChild(msg); 
-      chatBox.scrollTop = chatBox.scrollHeight;
-    }
-
-    /* --- Bot Simulation Constants --- */
-    const PROMPTS = {
-      // Default prompts
-      default: {
-        en: ["What crop is best for my region?", "Tell me about soil health.", "Clear chat."],
-        hi: ["मेरे क्षेत्र के लिए सबसे अच्छी फसल कौन सी है?", "मुझे मिट्टी के स्वास्थ्य के बारे में बताएं।", "चैट साफ़ करें।"],
-        ta: ["என் பிராந்தியத்திற்கு சிறந்த பயிர் என்ன?", "மண் ஆரோக்கியத்தைப் பற்றி சொல்லுங்கள்.", "அரட்டையை அழிக்கவும்."],
-        te: ["మా ప్రాంతానికి ఏ పంట మంచిది?", "నేల ఆరోగ్యం గురించి చెప్పండి.", "చాట్ క్లియర్ చేయండి."],
-        bn: ["আমার অঞ্চলের জন্য সেরা ফসল কোনটি?", "মাটির স্বাস্থ্য সম্পর্কে বলুন।", "চ্যাট পরিষ্কার করুন।"],
-        mr: ["माझ्या प्रदेशासाठी कोणते पीक चांगले आहे?", "मातीच्या आरोग्याबद्दल सांगा.", "चॅट साफ करा."]
-      },
-      // Water/Irrigation related prompts
-      water: {
-        en: ["How much fertilizer does rice need?", "What pests affect sugarcane?", "What is the current weather forecast?"],
-        hi: ["चावल को कितने उर्वरक की आवश्यकता होती है?", "गन्ने को कौन से कीट प्रभावित करते हैं?", "वर्तमान मौसम का पूर्वानुमान क्या है?"],
-        ta: ["அரிசிக்கு எவ்வளவு உரம் தேவை?", "கரும்பை பாதிக்கும் பூச்சிகள் யாவை?", "தற்போதைய வானிலை முன்னறிவிப்பு என்ன?"],
-        te: ["వరికి ఎంత ఎరువు కావాలి?", "చెరకును ఏ తెగుళ్లు బాధిస్తాయి?", "ప్రస్తుత వాతావరణ అంచనా ఏమిటి?"],
-        bn: ["ধানের কতটুকু সার প্রয়োজন?", "আখকে কোন কীটপতঙ্গ প্রভাবিত করে?", "বর্তমান আবহাওয়ার পূর্বাভাস কী?"],
-        mr: ["तांदळाला किती खत लागते?", "उसावर कोणते कीटक परिणाम करतात?", "सध्याच्या हवामानाचा अंदाज काय आहे?"]
-      }
-    };
-
-    /* --- Bot Simulation Functions (Replace with API Call in real app) --- */
-    function botReply(input, lang) {
-      hideLoading();
-
-      let reply = {
-        en: "🤔 Hmm, I’m not sure about that. Could you ask again?",
-        hi: "🤔 मुझे इसके बारे में पक्का नहीं पता, क्या आप फिर से पूछ सकते हैं?",
-        ta: "🤔 எனக்கு தெரியவில்லை, மீண்டும் கேளுங்கள்.",
-        te: "🤔 నాకు తెలియదు, దయచేసి मళ్లీ అడగండి.",
-        bn: "🤔 আমি নিশ্চিত নই, আবার জিজ্ঞাসা করুন।",
-        mr: "🤔 मला ठाऊक नाही, कृपया पुन्हा विचारा."
-      }[lang];
-      
-      let sourceText = "General Agricultural Database"; 
-      // Select suggested prompts based on language, falling back to English if missing
-      let suggestedPrompts = PROMPTS.default[lang] || PROMPTS.default.en; 
-
-      if (input.includes("water") || input.includes("irrigation") || input.includes("पानी")) {
-        reply = {
-          en: "💧 Rice or sugarcane need more water, millets need less. Consider drip irrigation for water efficiency. This is crucial for sustainable farming practices and maximizing yield in arid areas.",
-          hi: "💧 धान या गन्ने को ज़्यादा पानी चाहिए, जबकि बाजरा को कम। पानी बचाने के लिए ड्रिप सिंचाई का उपयोग करें। यह टिकाऊ खेती और शुष्क क्षेत्रों में उपज अधिकतम करने के लिए महत्वपूर्ण है।",
-          ta: "💧 அரிசி, கரும்பு அதிக நீர் தேவை, கம்பு குறைவு. நீர் திறனுக்காக சொட்டு நீர்ப்பாசனத்தைப் பயன்படுத்துங்கள். இது நிலையான விவசாயத்திற்கும் அதிக மகசூலுக்கும் முக்கியமானது.",
-          te: "💧 బియ్యం, చెరకు ఎక్కువ నీరు, జొన్న తక్కువ. నీటి సామర్థ్యం కోసం బిందు సేద్యం ఉపయోగించండి. సుస్థిర వ్యవసాయం మరియు దిగుబడిని పెంచడానికి ఇది చాలా ముఖ్యం.",
-          bn: "💧 ধান বা আখে বেশি জল লাগে, মিলেট কম। জল সাশ্রয়ের জন্য ড্রিপ সেচ ব্যবহার করুন। এটি টেকসই চাষ এবং শুষ্ক অঞ্চলে সর্বোচ্চ ফলনের জন্য গুরুত্বপূর্ণ।",
-          mr: "💧 तांदूळ आणि ऊसाला जास्त पाणी, बाजरीला कमी. पाणी वाचवण्यासाठी ठिबक सिंचनाचा विचार करा. शाश्वत शेतीसाठी आणि कोरड्या भागांत जास्तीत जास्त उत्पन्न मिळवण्यासाठी हे महत्त्वाचे आहे।"
-        }[lang];
-        sourceText = "ICAR - Water Management Bulletin";
-        // Use water prompts for the selected language
-        suggestedPrompts = PROMPTS.water[lang] || PROMPTS.water.en; 
-      }
-
-      appendMessage(reply, 'bot', false, sourceText, suggestedPrompts);
-      speak(reply, lang);
-    }
-
-    function updateRobotFace(text) {
-      text = text.toLowerCase();
-      if (text.includes("hi") || text.includes("hello")) robotHead.textContent = "🙂";
-      else if (text.includes("thank")) robotHead.textContent = "😊";
-      else if (text.includes("water") || text.includes("irrigation") || text.includes("पानी")) robotHead.textContent = "💧";
-      else if (text.includes("?")) robotHead.textContent = "🤔";
-      else robotHead.textContent = "🤖";
-    }
-
-    sendBtn.onclick = () => { 
-      const input = userInput.value.trim(); 
-      if (!input) return; 
-      const lang = langSelect.value; 
-      appendMessage(input, 'user'); 
-      userInput.value = ''; 
-      updateRobotFace(input); 
-      showLoading();
-      setTimeout(() => botReply(input.toLowerCase(), lang), 1000); // Increased delay to notice the loader
-    }
-
-    // Allow Enter key to send message
-    userInput.addEventListener('keypress', (e) => {
-      if (e.key === 'Enter') {
-        sendBtn.click();
-      }
-    });
-
-    // Initial check for voice button state
-    if (!('webkitSpeechRecognition' in window)) {
-        voiceBtn.disabled = true;
-        voiceBtn.style.opacity = 0.5;
-        voiceBtn.title = "Voice recognition not supported in this browser.";
-    }
-
-    /* --- Speech Recognition (Webkit only) --- */
-    if ('webkitSpeechRecognition' in window) {
-      const recognition = new webkitSpeechRecognition();
-      recognition.lang = langSelect.value;
-      
-      langSelect.onchange = () => {
-        recognition.lang = langSelect.value;
-      }
-
-      recognition.onresult = e => { 
-        const t = e.results[0][0].transcript; 
-        userInput.value = t; 
-        const lang = langSelect.value; 
-        appendMessage(t, 'user'); 
-        updateRobotFace(t); 
-        showLoading();
-        setTimeout(() => botReply(t.toLowerCase(), lang), 1000);
-      }
-      
-      recognition.onerror = (event) => {
-        console.error('Speech recognition error:', event.error);
-        voiceBtn.style.backgroundColor = 'red';
-        setTimeout(() => voiceBtn.style.backgroundColor = '', 500);
-      };
-
-      voiceBtn.onclick = () => {
-        if (!voiceBtn.disabled) {
-          try {
-            recognition.start();
-          } catch (e) {
-            console.warn("Recognition already started or error:", e);
-          }
-        }
-      }
-    } 
-  </script>
+  <!-- Small accessibility + no-js fallback -->
+  <noscript>
+    <div class="max-w-6xl mx-auto p-4">
+      <div class="bg-yellow-50 border-l-4 border-yellow-400 p-3 rounded">
+        <strong>Note:</strong> JavaScript is required for interactive features (voice, analysis, PDF export). The basic content will still display.
+      </div>
+    </div>
+  </noscript>
 </body>
 </html>
